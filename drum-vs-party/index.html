@@ -223,6 +223,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;heigh
 .hpow button.on{background:var(--ok);border-color:var(--ok);color:#06251a}
 .hnow{text-align:center}
 #h-now b{display:block;font-size:26px;color:var(--fam)}
+.hnow-row{display:flex;gap:12px;align-items:center;justify-content:center;text-align:left}
+.hnow-row .htxt{min-width:0;flex:0 1 auto}
+.hdiag{background:#f5f1e8;border-radius:8px;padding:2px 2px 0;cursor:pointer;flex-shrink:0;border:2px solid var(--fam)}
+.hdiag svg{width:78px;height:auto;display:block}
+.hdiag{padding:2px 0 0;overflow:hidden}
+.hdiag i{display:block;font-size:10px;font-weight:bold;color:#14141A;background:var(--fam);text-align:center;font-style:normal;padding:4px 2px;margin-top:2px;letter-spacing:.06em}
 #h-now small{font-size:11px;color:var(--mid)}
 #h-next{font-size:10px;color:var(--dim);margin-top:3px;min-height:12px}
 #h-now em{display:block;font-style:normal;font-size:10.5px;color:var(--text);margin-top:5px;line-height:1.3}
@@ -1836,7 +1842,6 @@ function buildHarmo(){
      <div class="hrow"><label>Tonalité</label>${hSel('h-key',NOTE_FR.map((n,i)=>[i,n]),h.key)}
        ${h.src==='grid'?`<label>Grille</label><select id="h-prog"><optgroup label="Grilles">${PROGS.map((p,i)=>`<option value="${i}" ${h.prog===i?'selected':''}>${p.n}</option>`).join('')}</optgroup><optgroup label="Couleurs modales (Morpher)">${MODAL.progs.map((p,i)=>`<option value="${MODAL0+i}" ${h.prog===MODAL0+i?'selected':''}>${p.name} · ${p.style}</option>`).join('')}</optgroup></select>`:`<label>Type</label>${hSel('h-drone',Object.entries(DRONES),h.drone)}`}</div>
      ${h.src==='grid'?`<div class="hrow"><label>Un accord par</label>${hChips('hper',[[1,'1 boucle'],[2,'2 boucles'],[4,'4 boucles']],h.per)}</div>`:''}
-     <div class="hrow" style="margin-top:2px"><button class="chip" id="h-memo">📖 MÉMO DIAGRAMMES</button></div>
      <div class="hgrid">${cs.map((c,i)=>`<span data-ci="${i}">${chordName(c)}${c.mode?`<i>${c.mode}</i>`:''}</span>`).join('')}</div>
      ${h.src==="grid"&&h.prog>=MODAL0?'<p class="credits" style="margin-top:8px">La gamme ne bouge pas, les accords changent sa couleur. La nappe joue le doigté du Morpher : les notes communes restent sous les doigts.</p>':''}
      <p class="credits">Une « boucle » = un tour du pattern de batterie en cours.</p></div>
@@ -1875,10 +1880,14 @@ function uiHarmoNow(){
   const ch=H.chord, cs=harmoChords();
   const notes=c=>[...new Set(c.iv.map(i=>c.key!=null?nomNote(c.root+i,c.key):NOTE_FR[(c.root+i)%12]))].join(' · ');
   const extra=c=>(c.mode?`<em>${c.mode} · ${c.col}</em>`:'')+(c.shape?`<span class="hshape">doigté ${c.shape}</span>`:'');
-  if(ch){ el.innerHTML=`<b>${chordName(ch)}</b><small>${notes(ch)}</small>${extra(ch)}`; }
-  else el.innerHTML=`<b>${chordName(cs[0])}</b><small>${S.harmo.bassOn||S.harmo.padOn?'au départ de la lecture':'basse et nappe éteintes'}</small>${extra(cs[0])}`;
-  const nx=$('h-next'); if(nx){ const nc=P.playing&&ch?chordAt(H.loop):null; nx.textContent=nc&&cs.length>1?'ensuite : '+chordName(nc):''; }
   const idx=ch?Math.floor((H.loop-1)/Math.max(1,S.harmo.per))%cs.length:-1;
+  // le diagramme de l'accord qui joue (ou du premier, à l'arrêt), dans la carte ; un toucher ouvre le mémo complet
+  const c0=ch||cs[0], fr=gridShapes([ch?(cs[idx]&&chordKey(cs[idx])===chordKey(ch)?cs[idx]:ch):cs[0]])[0];
+  const dg=fr?`<div class="hdiag" id="h-diag" role="button" aria-label="Voir tous les diagrammes">${diagSVG(c0,fr)}<i>TOUT VOIR ›</i></div>`:'';
+  const txt=ch?`<b>${chordName(ch)}</b><small>${notes(ch)}</small>${extra(ch)}`
+    :`<b>${chordName(cs[0])}</b><small>${S.harmo.bassOn||S.harmo.padOn?'au départ de la lecture':'basse et nappe éteintes'}</small>${extra(cs[0])}`;
+  el.innerHTML=dg?`<div class="hnow-row">${dg}<div class="htxt">${txt}</div></div>`:txt;
+  const nx=$('h-next'); if(nx){ const nc=P.playing&&ch?chordAt(H.loop):null; nx.textContent=nc&&cs.length>1?'ensuite : '+chordName(nc):''; }
   document.querySelectorAll('.hgrid [data-ci]').forEach(s=>s.classList.toggle('now',+s.dataset.ci===idx));
   if($('ov-memo').classList.contains('open')) memoNow();
 }
@@ -1895,7 +1904,7 @@ $('harmo-scroll').addEventListener('click',async e=>{
   const t=e.target, h=S.harmo, d=k=>t.closest(`[data-${k}]`)?.dataset[k];
   if(t.closest('#h-bass')) return harmoToggle('bass');
   if(t.closest('#h-pad')) return harmoToggle('pad');
-  if(t.closest('#h-memo')){ buildMemo(); openOv('ov-memo'); return; }
+  if(t.closest('#h-memo')||t.closest('#h-diag')){ buildMemo(); openOv('ov-memo'); return; }
   let v;
   if((v=d('hsrc'))){ h.src=v; }
   else if((v=d('hper'))){ h.per=+v; }
